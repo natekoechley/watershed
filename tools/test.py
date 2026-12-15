@@ -1,0 +1,113 @@
+"""Headless end-to-end checks. Run with the site served at /rain/ on port 3000."""
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import sys,time
+base=Path(__file__).resolve().parents[1]
+site=base/'site'
+errors=[]
+def screen(page,name):
+ page.screenshot(path='/tmp/rain-'+name+'.png')
+def setup(page):
+ page.on('pageerror',lambda err:errors.append(str(err)))
+ page.on('console',lambda msg:print('console',msg.text[:180],flush=True) if msg.type in ['error','warning'] and 'GPU stall' not in msg.text else None)
+ page.set_default_timeout(6000)
+ page.goto('http://localhost:3000/rain/')
+ page.wait_for_function("document.querySelector('#description').textContent.includes('Alpine Valley')")
+def use_photo(page):
+ page.click('#photo')
+ page.set_input_files('#file',str(site/'assets/paper.webp'))
+ page.wait_for_function("document.querySelector('#terrain').innerText.includes('Your photo')",timeout=65000)
+ msg=page.inner_text('#message')
+ print(msg,flush=True)
+ assert 'Depth mapped' in msg
+ page.click('#adjust')
+ page.click('#contours')
+ page.click('#adjust')
+ page.mouse.click(470,340)
+ page.wait_for_timeout(360)
+ screen(page,'inference')
+def play(page):
+ page.wait_for_timeout(550)
+ screen(page,'start')
+ print('startup',page.evaluate('performance.getEntriesByType("resource").map(r=>[r.name.split("/").pop(),r.encodedBodySize|0,Math.ceil(r.responseEnd)])'),flush=True)
+ assert not page.evaluate("performance.getEntriesByType('resource').find(r=>r.name.includes('/ai/'))")
+ page.click('[data-mode="dam"]')
+ page.mouse.move(385,348);page.mouse.down();page.mouse.move(665,390,steps=9);page.mouse.up()
+ assert page.is_enabled('#undo')
+ screen(page,'dam')
+ page.click('#undo')
+ assert page.is_disabled('#undo')
+ for m in ['dig','drain','rain']:
+  page.click('[data-mode="'+m+'"]')
+  page.mouse.move(400,303);page.mouse.down();page.mouse.move(630,355,steps=4)
+  page.wait_for_timeout(160)
+  if m=='rain':screen(page,'rain')
+  page.mouse.up()
+ page.click('#reset')
+ page.click('#terrain')
+ screen(page,'gallery')
+ for id in ('paper','silk','dunes'):
+  page.click('[data-id="'+id+'"]')
+  page.wait_for_selector('[data-id="'+id+'"][aria-pressed="true"]',state='attached')
+  page.mouse.click(600,300)
+  if id=='paper':
+   page.mouse.move(565,256);page.mouse.down();page.wait_for_timeout(550);page.mouse.up()
+   page.wait_for_timeout(400)
+   screen(page,'paper')
+  page.click('#terrain')
+ page.click('#terrain')
+ page.click('#adjust')
+ screen(page,'settings')
+ page.click('#dry')
+ page.focus('#world')
+ page.keyboard.press('d')
+ page.wait_for_timeout(120)
+ assert 'dry' in page.text_content('#description')
+ page.keyboard.press('1')
+ page.keyboard.down('Space')
+ page.keyboard.press('ArrowRight')
+ page.keyboard.up('Space')
+ page.keyboard.press('d')
+ assert '%' in page.text_content('#description')
+ page.click('#sound')
+ assert page.get_attribute('#sound','title')=='Mute sound'
+ page.press('#tilt','ArrowUp')
+ assert '°' in page.text_content('#tiltLabel')
+ page.press('#tilt','Enter')
+ assert 'Tilt' in page.text_content('#tiltLabel')
+ with page.expect_download() as download:
+  page.click('#snapshot')
+ download.value.save_as('/tmp/download.png')
+ assert Path('/tmp/download.png').stat().st_size>15000
+ page.click('#help')
+ page.click('summary:has-text("How it was made")')
+ assert page.is_visible('text=The valley was sculpted')
+ page.keyboard.press('Escape')
+def mobile(page):
+ page.touchscreen.tap(120,333)
+ page.tap('#terrain')
+ page.tap('[data-id="paper"]')
+ page.wait_for_function("document.querySelector('#description').textContent.includes('Crumpled Paper')")
+ page.touchscreen.tap(180,266)
+ page.tap('#adjust')
+ page.tap('#contours')
+ page.tap('#adjust')
+ page.tap('#photo')
+ screen(page,'mobile-upload')
+ page.tap('#close')
+ page.tap('#reset')
+ assert page.is_disabled('#undo')
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--enable-unsafe-swiftshader'])
+ page=browser.new_page(viewport=dict(width=1280,height=800))
+ setup(page)
+ play(page)
+ use_photo(page)
+ page.close()
+ page=browser.new_page(viewport=dict(width=390,height=844),has_touch=True,reduced_motion='reduce')
+ page.add_init_script("""const orig=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2')return null;return orig.call(this,type,...args)}""")
+ setup(page);screen(page,'canvas2d');mobile(page)
+ page.close()
+ browser.close()
+print('Browser errors',errors,flush=True)
+assert not errors
