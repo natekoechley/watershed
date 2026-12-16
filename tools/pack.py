@@ -61,7 +61,8 @@ function bundledWorker(){
 """)
 extra=[]
 for name,fn in [('runtime','ort.wasm.min.mjs'),('bindings','ort-wasm-simd-threaded.mjs'),('wasm','ort-wasm-simd-threaded.wasm'),('model','depth.onnx')]:
-    extra.append('<script type="application/octet-stream" id="'+name+'">'+encoded(site/'ai'/fn)+'</script>')
+    payload=base64.b64encode(b''.join((site/'ai'/('depth.part'+str(i))).read_bytes() for i in range(4))).decode('ascii') if name=='model' else encoded(site/'ai'/fn)
+    extra.append('<script type="application/octet-stream" id="'+name+'">'+payload+'</script>')
 notices=['ONNX Community Depth Anything V2 Small, Apache-2.0. ONNX Runtime Web 1.22.0, MIT.']
 for f in site.rglob('*.txt'):notices.append(f.name+'\n'+f.read_text())
 extra.append('<!--\n'+'\n'.join(notices).replace('--','- -')+'\n-->')

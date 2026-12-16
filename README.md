@@ -33,6 +33,6 @@ The following developer commands run from the project root. The prebuilt site in
 
 ## Third-party components
 
-- [Depth Anything V2 Small, ONNX Community export](https://huggingface.co/onnx-community/depth-anything-v2-small) under Apache 2.0, based on Depth Anything V2 by Lihe Yang et al. Bundled unchanged as ai/depth.onnx from onnx/model_quantized.onnx, SHA-256 fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d.
+- [Depth Anything V2 Small, ONNX Community export](https://huggingface.co/onnx-community/depth-anything-v2-small) under Apache 2.0, based on Depth Anything V2 by Lihe Yang et al. Bundled as four consecutive ai/depth.part files from onnx/model_quantized.onnx. Their concatenated SHA-256 is fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d.
 - [ONNX Runtime Web 1.22.0](https://github.com/microsoft/onnxruntime) under MIT. License files and third-party notices in site/ai/.
 - DM Sans and Source Serif 4 from Fontsource. Open Font Licenses in site/assets/.

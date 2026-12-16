@@ -4,16 +4,18 @@ ort.env.wasm.numThreads=1
 ort.env.wasm.wasmPaths=new URL('./ai/',self.location.href).href
 let session
 async function load(){
-  const response=await fetch('./ai/depth.onnx')
-  if(!response.ok)throw Error('Missing model')
-  const total=Number(response.headers.get('Content-Length'))||27258801
-  const reader=response.body.getReader()
+  const total=27258801
   let chunks=[],length=0
-  for(;;){
-    const {done,value}=await reader.read()
-    if(done)break
-    length+=value.length;chunks.push(value)
-    postMessage({step:'Loading depth model',percent:Math.min(72,Math.round(length/total*72))})
+  for(let part=0;part<4;part++){
+    const response=await fetch('./ai/depth.part'+part)
+    if(!response.ok)throw Error('Missing model part')
+    const reader=response.body.getReader()
+    for(;;){
+      const {done,value}=await reader.read()
+      if(done)break
+      length+=value.length;chunks.push(value)
+      postMessage({step:'Loading depth model',percent:Math.min(72,Math.round(length/total*72))})
+    }
   }
   postMessage({step:'Preparing the model',percent:75})
   const data=await new Blob(chunks).arrayBuffer()
